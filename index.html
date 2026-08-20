@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kuratia · Evaluación IA de papers académicos</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root{
+  --paper:#FAF7F0;
+  --paper-2:#F1ECE0;
+  --ink:#1B2A4A;
+  --ink-soft:#4A5773;
+  --rule:#D8D0BC;
+  --sage:#5B7B5A;
+  --sage-bg:#E4EBDF;
+  --ochre:#C9962C;
+  --ochre-bg:#F5E8CB;
+  --clay:#B65C3E;
+  --clay-bg:#F3DFD3;
+  --card:#FFFFFF;
+  --shadow: 0 1px 2px rgba(27,42,74,.06), 0 4px 14px rgba(27,42,74,.06);
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(ellipse at top left, rgba(201,150,44,.06), transparent 45%),
+    var(--paper);
+  color:var(--ink);
+  font-family:var(--sans);
+  font-size:15px;
+  line-height:1.5;
+  min-height:100vh;
+}
+::selection{background:var(--ochre-bg);}
+a{color:var(--ink);}
+
+/* ---------- layout shell ---------- */
+.app{max-width:1180px;margin:0 auto;padding:0 22px 80px;}
+header.top{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:22px 0 14px;border-bottom:1px solid var(--rule);
+  position:sticky;top:0;background:var(--paper);z-index:40;
+}
+.brand{display:flex;align-items:baseline;gap:10px;}
+.brand .seal{
+  width:34px;height:34px;border-radius:50%;
+  border:1.5px solid var(--ink);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--serif);font-weight:700;font-size:15px;
+  transform:rotate(-6deg);color:var(--ink);flex:none;
+}
+.brand h1{font-family:var(--serif);font-size:23px;font-weight:600;margin:0;letter-spacing:.2px;}
+.brand .tagline{font-size:11.5px;color:var(--ink-soft);font-family:var(--mono);text-transform:uppercase;letter-spacing:.08em;margin-top:1px;}
+nav.tabs{display:flex;gap:4px;}
+nav.tabs button{
+  border:none;background:transparent;color:var(--ink-soft);
+  font-family:var(--sans);font-size:13.5px;font-weight:600;
+  padding:9px 14px;border-radius:8px;cursor:pointer;letter-spacing:.01em;
+}
+nav.tabs button:hover{background:var(--paper-2);}
+nav.tabs button.active{background:var(--ink);color:var(--paper);}
+.topActions{display:flex;gap:8px;align-items:center;}
+.iconbtn{
+  border:1px solid var(--rule);background:var(--card);color:var(--ink);
+  border-radius:8px;padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer;
+  font-family:var(--sans);
+}
+.iconbtn:hover{border-color:var(--ink);}
+.iconbtn.warn{color:var(--clay);}
+
+section.view{display:none;padding-top:22px;}
+section.view.active{display:block;}
+
+/* ---------- generic card / form ---------- */
+.card{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:20px;box-shadow:var(--shadow);}
+.card + .card{margin-top:16px;}
+h2.sectitle{font-family:var(--serif);font-size:19px;margin:0 0 4px;}
+p.hint{color:var(--ink-soft);font-size:13px;margin:0 0 14px;}
+label{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);margin-bottom:5px;}
+input[type=text],input[type=password],input[type=number],textarea,select{
+  width:100%;border:1px solid var(--rule);background:#fff;border-radius:8px;
+  padding:9px 11px;font-family:var(--sans);font-size:14px;color:var(--ink);
+}
+textarea{resize:vertical;font-family:var(--mono);font-size:12.5px;}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--ochre);outline-offset:1px;border-color:var(--ochre);}
+.field{margin-bottom:14px;}
+.row{display:flex;gap:14px;flex-wrap:wrap;}
+.row > .field{flex:1;min-width:180px;}
+.btn{
+  background:var(--ink);color:var(--paper);border:none;border-radius:8px;
+  padding:10px 18px;font-size:13.5px;font-weight:700;cursor:pointer;font-family:var(--sans);
+  letter-spacing:.01em;
+}
+.btn:hover{background:#101c34;}
+.btn:disabled{opacity:.45;cursor:not-allowed;}
+.btn.secondary{background:transparent;color:var(--ink);border:1px solid var(--ink);}
+.btn.secondary:hover{background:var(--paper-2);}
+.btn.small{padding:6px 11px;font-size:12px;border-radius:6px;}
+.subtabs{display:flex;gap:6px;border-bottom:1px solid var(--rule);margin-bottom:16px;}
+.subtabs button{
+  background:none;border:none;padding:9px 4px;margin-right:14px;font-size:13px;font-weight:600;
+  color:var(--ink-soft);cursor:pointer;border-bottom:2px solid transparent;font-family:var(--sans);
+}
+.subtabs button.active{color:var(--ink);border-color:var(--ochre);}
+
+/* ---------- ranking table ---------- */
+.filterbar{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:14px;}
+.filterbar .field{margin-bottom:0;min-width:150px;}
+.filterbar .grow{flex:1;min-width:200px;}
+.tablewrap{overflow-x:auto;border:1px solid var(--rule);border-radius:12px;background:var(--card);}
+table.ranking{width:100%;border-collapse:collapse;font-size:13px;}
+table.ranking thead th{
+  text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);
+  padding:10px 10px;border-bottom:1px solid var(--rule);white-space:nowrap;cursor:pointer;user-select:none;
+  font-family:var(--mono);background:var(--paper-2);position:sticky;top:0;
+}
+table.ranking thead th:hover{color:var(--ink);}
+table.ranking tbody tr{border-bottom:1px solid var(--rule);}
+table.ranking tbody tr:hover{background:var(--paper-2);}
+table.ranking td{padding:10px;vertical-align:top;}
+td.titlecell{max-width:320px;}
+td.titlecell .t{font-weight:600;cursor:pointer;}
+td.titlecell .t:hover{text-decoration:underline;}
+td.titlecell .meta{color:var(--ink-soft);font-size:11.5px;margin-top:2px;font-family:var(--mono);}
+.badge{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:30px;height:30px;padding:0 6px;border-radius:50%;
+  font-family:var(--mono);font-weight:700;font-size:13px;
+}
+.badge.b-high{background:var(--sage-bg);color:var(--sage);}
+.badge.b-mid{background:var(--ochre-bg);color:#8a6a1b;}
+.badge.b-low{background:var(--clay-bg);color:var(--clay);}
+.cell-score{font-family:var(--mono);font-weight:600;text-align:center;border-radius:6px;padding:4px 0;width:34px;}
+.tag{display:inline-block;background:var(--paper-2);border:1px solid var(--rule);border-radius:5px;padding:1px 7px;font-size:11px;margin:1px 3px 1px 0;color:var(--ink-soft);}
+.rowcheck{width:16px;height:16px;}
+.emptystate{padding:50px 20px;text-align:center;color:var(--ink-soft);}
+.emptystate .big{font-family:var(--serif);font-size:19px;color:var(--ink);margin-bottom:6px;}
+
+/* ---------- add papers ---------- */
+.queueList{border:1px solid var(--rule);border-radius:8px;max-height:260px;overflow-y:auto;}
+.queueItem{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--rule);font-size:13px;}
+.queueItem:last-child{border-bottom:none;}
+.qstatus{font-family:var(--mono);font-size:11px;padding:2px 8px;border-radius:10px;}
+.qstatus.pending{background:var(--paper-2);color:var(--ink-soft);}
+.qstatus.working{background:var(--ochre-bg);color:#8a6a1b;}
+.qstatus.done{background:var(--sage-bg);color:var(--sage);}
+.qstatus.error{background:var(--clay-bg);color:var(--clay);}
+.progressbar{height:6px;background:var(--paper-2);border-radius:4px;overflow:hidden;margin:10px 0;}
+.progressbar > div{height:100%;background:var(--ochre);width:0%;transition:width .3s;}
+
+/* ---------- modal ---------- */
+.overlay{position:fixed;inset:0;background:rgba(27,42,74,.45);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;z-index:100;}
+.overlay.active{display:flex;}
+.modal{background:var(--paper);border-radius:14px;max-width:760px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+.modal .modalhead{display:flex;justify-content:space-between;align-items:flex-start;padding:20px 22px 14px;border-bottom:1px solid var(--rule);}
+.modal .modalbody{padding:20px 22px;max-height:70vh;overflow-y:auto;}
+.modal .modalfoot{padding:16px 22px;border-top:1px solid var(--rule);display:flex;justify-content:flex-end;gap:8px;}
+.closex{border:none;background:none;font-size:20px;cursor:pointer;color:var(--ink-soft);line-height:1;}
+.metricRow{display:grid;grid-template-columns:170px 1fr 34px;gap:10px;align-items:start;padding:8px 0;border-bottom:1px solid var(--paper-2);}
+.metricRow .mlabel{font-size:12.5px;font-weight:600;padding-top:3px;}
+.metricRow .mbarwrap{background:var(--paper-2);border-radius:5px;height:8px;margin-top:6px;overflow:hidden;}
+.metricRow .mbar{height:100%;border-radius:5px;}
+.metricRow .mjust{font-size:12px;color:var(--ink-soft);margin-top:5px;}
+.metricRow .mscore{font-family:var(--mono);font-weight:700;text-align:right;padding-top:2px;}
+
+/* ---------- heatmap ---------- */
+.heatgrid{display:grid;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:var(--card);}
+.heatgrid .hcell{padding:9px 8px;font-size:11.5px;border-bottom:1px solid var(--rule);border-right:1px solid var(--rule);}
+.heatgrid .hhead{background:var(--paper-2);font-family:var(--mono);font-size:9.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);text-align:center;}
+.heatgrid .htitle{font-weight:600;font-size:12px;cursor:pointer;}
+.heatgrid .hscore{text-align:center;font-family:var(--mono);font-weight:700;}
+
+/* ---------- compare ---------- */
+.compareGrid{display:flex;gap:14px;flex-wrap:wrap;}
+.compareCard{flex:1;min-width:230px;background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:16px;}
+.compareCard h3{font-family:var(--serif);font-size:15px;margin:0 0 10px;}
+.cmpbar{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:11px;}
+.cmpbar .lab{width:88px;flex:none;color:var(--ink-soft);}
+.cmpbar .track{flex:1;background:var(--paper-2);height:6px;border-radius:4px;overflow:hidden;}
+.cmpbar .fill{height:100%;background:var(--ink);}
+.cmpbar .val{width:18px;text-align:right;font-family:var(--mono);}
+
+/* ---------- settings ---------- */
+.weightGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 20px;}
+.weightRow{display:flex;align-items:center;gap:8px;font-size:12.5px;}
+.weightRow input[type=range]{flex:1;}
+.weightRow span.wv{width:22px;font-family:var(--mono);text-align:right;}
+.stampline{display:flex;align-items:center;gap:8px;margin:14px 0;}
+.stampline hr{flex:1;border:none;border-top:1px dashed var(--rule);}
+.stampline span{font-family:var(--mono);font-size:10.5px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.08em;}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);
+  padding:11px 20px;border-radius:8px;font-size:13px;box-shadow:var(--shadow);z-index:200;display:none;}
+.toast.show{display:block;}
+.help{font-size:11.5px;color:var(--ink-soft);margin-top:4px;}
+.kv{display:flex;gap:20px;flex-wrap:wrap;margin:6px 0 18px;}
+.kv .k{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:10px 16px;min-width:110px;}
+.kv .k .n{font-family:var(--serif);font-size:22px;font-weight:600;}
+.kv .k .l{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-soft);}
+.checklabel{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:500;text-transform:none;color:var(--ink);margin-bottom:8px;}
+footer.foot{text-align:center;color:var(--ink-soft);font-size:11.5px;padding:40px 0 10px;font-family:var(--mono);}
+
+@media(max-width:720px){
+  header.top{flex-direction:column;align-items:flex-start;gap:12px;}
+  nav.tabs{flex-wrap:wrap;}
+  .compareGrid{flex-direction:column;}
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="top">
+    <div class="brand">
+      <div class="seal">K</div>
+      <div>
+        <h1>Kuratia</h1>
+        <div class="tagline">Triaje IA de literatura científica</div>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button data-view="ranking" class="active">Ranking</button>
+      <button data-view="add">Añadir papers</button>
+      <button data-view="topics">Temas</button>
+      <button data-view="compare">Comparar</button>
+      <button data-view="digest">Exportar</button>
+    </nav>
+    <div class="topActions">
+      <button class="iconbtn" id="btnSettings">⚙ Ajustes</button>
+    </div>
+  </header>
+
+  <!-- ============ RANKING ============ -->
+  <section class="view active" id="view-ranking">
+    <div class="kv" id="statsRow"></div>
+
+    <div class="card">
+      <div class="filterbar">
+        <div class="field grow">
+          <label>Buscar</label>
+          <input type="text" id="fSearch" placeholder="Título, autor, palabra clave…">
+        </div>
+        <div class="field">
+          <label>Categoría / línea</label>
+          <select id="fCategory"><option value="">Todas</option></select>
+        </div>
+        <div class="field">
+          <label>Proyecto / colección</label>
+          <select id="fProject"><option value="">Todos</option></select>
+        </div>
+        <div class="field">
+          <label>Ordenar por</label>
+          <select id="fSort">
+            <option value="impact">Impacto</option>
+            <option value="priority">Prioridad personalizada</option>
+            <option value="dateAdded">Fecha añadido</option>
+            <option value="title">Título</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Vista</label>
+          <select id="fView">
+            <option value="table">Tabla</option>
+            <option value="heatmap">Mapa de calor</option>
+          </select>
+        </div>
+      </div>
+      <div id="thresholdArea" style="display:none;margin-bottom:12px;"></div>
+      <button class="iconbtn small" id="toggleThresholds" style="margin-bottom:12px;">Filtros por métrica ▾</button>
+
+      <div id="rankingHolder"></div>
+    </div>
+  </section>
+
+  <!-- ============ ADD ============ -->
+  <section class="view" id="view-add">
+    <div class="card">
+      <h2 class="sectitle">Añadir papers</h2>
+      <p class="hint">Kuratia evalúa cada paper en 16 dimensiones + una puntuación global de impacto, usando el modelo configurado en Ajustes.</p>
+      <div class="subtabs">
+        <button data-sub="manual" class="active">Manual</button>
+        <button data-sub="arxiv">arXiv</button>
+        <button data-sub="doi">DOI</button>
+        <button data-sub="pdf">PDF</button>
+        <button data-sub="bulk">Importación masiva</button>
+      </div>
+
+      <div class="subview active" data-sub="manual">
+        <div class="row">
+          <div class="field" style="flex:2"><label>Título</label><input type="text" id="mTitle"></div>
+          <div class="field"><label>Categoría / línea</label><input type="text" id="mCategory" placeholder="p.ej. Eficiencia DEA, Nutrición, Biostatística…"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Autores</label><input type="text" id="mAuthors"></div>
+          <div class="field"><label>Fecha / año</label><input type="text" id="mDate" placeholder="2026 o 2026-03"></div>
+          <div class="field"><label>Fuente (URL/DOI, opcional)</label><input type="text" id="mSource"></div>
+        </div>
+        <div class="field"><label>Resumen / abstract (o texto disponible)</label><textarea id="mAbstract" rows="7" placeholder="Pega aquí el abstract o el texto del que dispongas…"></textarea></div>
+        <div class="field"><label>Proyecto / colección (opcional)</label><input type="text" id="mProject" placeholder="p.ej. TFG Juan Pérez, Revisión parto 2026…"></div>
+        <button class="btn" id="btnAddManual">Añadir y evaluar</button>
+      </div>
+
+      <div class="subview" data-sub="arxiv" style="display:none;">
+        <div class="field"><label>ID de arXiv o URL</label><input type="text" id="axInput" placeholder="p.ej. 2508.12345 o https://arxiv.org/abs/2508.12345"></div>
+        <div class="field"><label>Proyecto / colección (opcional)</label><input type="text" id="axProject"></div>
+        <button class="btn" id="btnAddArxiv">Buscar en arXiv y evaluar</button>
+        <p class="help">Se descargan título, autores, categoría y abstract directamente desde la API pública de arXiv.</p>
+      </div>
+
+      <div class="subview" data-sub="doi" style="display:none;">
+        <div class="field"><label>DOI</label><input type="text" id="doiInput" placeholder="p.ej. 10.1016/j.midw.2025.104..."></div>
+        <div class="field"><label>Proyecto / colección (opcional)</label><input type="text" id="doiProject"></div>
+        <button class="btn" id="btnAddDoi">Buscar en Crossref y evaluar</button>
+        <p class="help">Útil para revistas de salud, nutrición u otras áreas no cubiertas por arXiv. Se consulta la API pública de Crossref.</p>
+      </div>
+
+      <div class="subview" data-sub="pdf" style="display:none;">
+        <div class="field"><label>Archivo PDF</label><input type="file" id="pdfInput" accept="application/pdf"></div>
+        <div class="field"><label>Proyecto / colección (opcional)</label><input type="text" id="pdfProject"></div>
+        <button class="btn" id="btnAddPdf" disabled>Extraer texto y evaluar</button>
+        <p class="help">Se extrae el texto localmente en tu navegador (nunca se sube el PDF a ningún servidor) y se envían al modelo las primeras ~9000 palabras.</p>
+      </div>
+
+      <div class="subview" data-sub="bulk" style="display:none;">
+        <div class="field"><label>Lista (una entrada por línea): ID/URL de arXiv o DOI</label>
+          <textarea id="bulkInput" rows="8" placeholder="2508.12345&#10;10.1016/j.midw.2025.104123&#10;https://arxiv.org/abs/2501.00001"></textarea>
+        </div>
+        <div class="field"><label>Proyecto / colección (opcional)</label><input type="text" id="bulkProject"></div>
+        <button class="btn" id="btnBulkStart">Procesar cola</button>
+        <div class="progressbar" id="bulkProgressWrap" style="display:none;"><div id="bulkProgressBar"></div></div>
+        <div class="queueList" id="bulkQueue" style="display:none;margin-top:10px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ TOPICS / CURATION ============ -->
+  <section class="view" id="view-topics">
+    <div class="card">
+      <h2 class="sectitle">Temas a analizar</h2>
+      <p class="hint">Define líneas de interés (como en Kurate.org) y Kuratia consultará periódicamente la API de arXiv para cada tema, añadiendo y evaluando automáticamente los papers nuevos que encaje.</p>
+
+      <input type="hidden" id="topicEditId" value="">
+      <div class="row">
+        <div class="field"><label>Nombre del tema</label><input type="text" id="topicName" placeholder="p.ej. Eficiencia DEA, IA en educación superior…"></div>
+        <div class="field"><label>Resultados por ejecución</label><input type="number" id="topicMax" value="8" min="1" max="30"></div>
+        <div class="field"><label>Solo últimos N días (opcional)</label><input type="number" id="topicSinceDays" placeholder="p.ej. 14"></div>
+      </div>
+      <div class="row">
+        <div class="field" style="flex:2"><label>Palabras clave (separadas por comas; se buscan en título/abstract)</label>
+          <input type="text" id="topicKeywords" placeholder="p.ej. data envelopment analysis, efficiency measurement"></div>
+        <div class="field"><label>Categorías arXiv (opcional, separadas por comas)</label>
+          <input type="text" id="topicCategories" placeholder="p.ej. cs.LG, stat.ME"></div>
+      </div>
+      <p class="help">Categorías útiles de arXiv: cs.AI, cs.LG, cs.CL, cs.CY, stat.ME, stat.AP, q-bio.QM, econ.EM… Deja en blanco para buscar en todas.</p>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" id="btnSaveTopic">Guardar tema</button>
+        <button class="iconbtn" id="btnCancelEditTopic" style="display:none;">Cancelar edición</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 class="sectitle" style="margin:0;">Mis temas</h2>
+        <button class="btn secondary" id="btnCurateAll">Curar todos los temas</button>
+      </div>
+      <div id="topicsList"><div class="emptystate">Aún no has definido ningún tema.</div></div>
+
+      <div class="progressbar" id="curateProgressWrap" style="display:none;"><div id="curateProgressBar"></div></div>
+      <div class="queueList" id="curateLog" style="display:none;margin-top:10px;"></div>
+    </div>
+  </section>
+
+  <!-- ============ COMPARE ============ -->
+  <section class="view" id="view-compare">
+    <div class="card">
+      <h2 class="sectitle">Comparar papers</h2>
+      <p class="hint">Selecciona hasta 3 papers desde el Ranking (casilla de la columna izquierda) para compararlos aquí, métrica a métrica.</p>
+      <div id="compareHolder"><div class="emptystate"><div class="big">Sin selección</div>Marca papers en la tabla del Ranking para compararlos.</div></div>
+    </div>
+  </section>
+
+  <!-- ============ DIGEST / EXPORT ============ -->
+  <section class="view" id="view-digest">
+    <div class="card">
+      <h2 class="sectitle">Exportar y generar digest</h2>
+      <p class="hint">Genera un resumen de los mejores papers (a modo del digest semanal de Kurate) o exporta tu colección completa.</p>
+      <div class="row">
+        <div class="field"><label>Top N</label><input type="number" id="digN" value="10" min="1" max="50"></div>
+        <div class="field"><label>Ordenar digest por</label>
+          <select id="digSort"><option value="impact">Impacto</option><option value="priority">Prioridad personalizada</option></select>
+        </div>
+        <div class="field"><label>Proyecto / colección</label><select id="digProject"><option value="">Todos</option></select></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+        <button class="btn" id="btnDigestText">Generar digest (texto)</button>
+        <button class="btn secondary" id="btnExportCsv">Exportar CSV</button>
+        <button class="btn secondary" id="btnExportWord">Exportar Word (tabla revisión)</button>
+        <button class="btn secondary" id="btnExportPdf">Exportar informe (imprimir/PDF)</button>
+      </div>
+      <textarea id="digestOutput" rows="12" style="display:none;font-family:var(--mono);font-size:12px;"></textarea>
+      <button class="btn small secondary" id="btnCopyDigest" style="display:none;margin-top:8px;">Copiar al portapapeles</button>
+
+      <div class="stampline"><hr><span>Copia de seguridad</span><hr></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="iconbtn" id="btnBackupExport">Descargar copia (.json)</button>
+        <label class="iconbtn" style="cursor:pointer;">Importar copia (.json)<input type="file" id="backupImportInput" accept="application/json" style="display:none;"></label>
+        <button class="iconbtn warn" id="btnClearAll">Borrar toda la colección</button>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">Kuratia · evaluación con IA para exploración académica, no sustituye la revisión por pares · datos guardados solo en tu navegador</footer>
+</div>
+
+<!-- ============ DETAIL MODAL ============ -->
+<div class="overlay" id="detailOverlay">
+  <div class="modal">
+    <div class="modalhead">
+      <div>
+        <div style="font-size:11px;font-family:var(--mono);color:var(--ink-soft);text-transform:uppercase;letter-spacing:.05em;" id="detCategory"></div>
+        <h2 style="font-family:var(--serif);font-size:19px;margin:6px 0 2px;" id="detTitle"></h2>
+        <div style="font-size:12.5px;color:var(--ink-soft);" id="detMeta"></div>
+      </div>
+      <button class="closex" data-close="detailOverlay">✕</button>
+    </div>
+    <div class="modalbody" id="detBody"></div>
+    <div class="modalfoot">
+      <button class="iconbtn warn" id="btnDeletePaper">Eliminar</button>
+      <button class="btn secondary" id="btnRescorePaper">Reevaluar</button>
+      <button class="btn" data-close="detailOverlay">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ SETTINGS MODAL ============ -->
+<div class="overlay" id="settingsOverlay">
+  <div class="modal">
+    <div class="modalhead">
+      <h2 style="font-family:var(--serif);font-size:19px;margin:0;">Ajustes</h2>
+      <button class="closex" data-close="settingsOverlay">✕</button>
+    </div>
+    <div class="modalbody">
+      <div class="field"><label>Clave de API de OpenAI</label><input type="password" id="setApiKey" placeholder="sk-…"></div>
+      <div class="field"><label>Modelo</label>
+        <select id="setModel">
+          <option value="gpt-4o-mini">gpt-4o-mini (por defecto, rápido y económico)</option>
+          <option value="gpt-4o">gpt-4o (más capacidad)</option>
+          <option value="gpt-4.1-mini">gpt-4.1-mini</option>
+          <option value="gpt-4.1">gpt-4.1</option>
+        </select>
+      </div>
+      <p class="help">La clave y el modelo se guardan solo en tu navegador (localStorage). Las llamadas a la API se hacen directamente desde el navegador a OpenAI.</p>
+
+      <div class="stampline"><hr><span>Pesos para la prioridad personalizada</span><hr></div>
+      <p class="help">El "impacto" lo calcula la IA de forma holística. La "prioridad personalizada" es un promedio ponderado de las métricas, según lo que más te importe a ti.</p>
+      <div class="weightGrid" id="weightGrid"></div>
+      <div style="margin-top:10px;"><button class="iconbtn small" id="btnResetWeights">Restablecer pesos iguales</button></div>
+    </div>
+    <div class="modalfoot">
+      <button class="btn" id="btnSaveSettings">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================================================
+   METRICS
+   ============================================================ */
+const METRICS = [
+  {id:'significance', label:'Relevancia científica', desc:'Importancia del problema abordado para el campo.'},
+  {id:'rigor', label:'Rigor metodológico', desc:'Solidez del diseño, análisis y control de sesgos.'},
+  {id:'novelty', label:'Novedad', desc:'Grado de originalidad frente a la literatura existente.'},
+  {id:'clarity', label:'Claridad expositiva', desc:'Facilidad de comprensión de la argumentación y resultados.'},
+  {id:'reproducibility', label:'Reproducibilidad', desc:'Disponibilidad de datos, código y detalle metodológico suficiente para replicar.'},
+  {id:'evidence', label:'Solidez de la evidencia', desc:'Fuerza y consistencia de la evidencia presentada.'},
+  {id:'surprising', label:'Grado de sorpresa', desc:'En qué medida el hallazgo desafía expectativas previas.'},
+  {id:'translational', label:'Aplicabilidad práctica', desc:'Potencial de traslación a la práctica profesional o clínica.'},
+  {id:'generalisable', label:'Generalizabilidad', desc:'Aplicabilidad de los resultados más allá de la muestra/contexto estudiado.'},
+  {id:'dataQuality', label:'Calidad de los datos', desc:'Tamaño muestral, representatividad y limpieza de los datos.'},
+  {id:'theory', label:'Contribución teórica', desc:'Aporte a marcos conceptuales o teóricos del campo.'},
+  {id:'limitations', label:'Transparencia de limitaciones', desc:'Honestidad y detalle al reconocer limitaciones del estudio.'},
+  {id:'citationPotential', label:'Potencial de citación', desc:'Probabilidad de influir en trabajos futuros.'},
+  {id:'interdisciplinary', label:'Alcance interdisciplinar', desc:'Relevancia para más de un campo o disciplina.'},
+  {id:'writing', label:'Calidad de la escritura', desc:'Redacción, estructura y estilo académico.'},
+  {id:'literatureGrounding', label:'Fundamentación bibliográfica', desc:'Calidad y actualidad de la revisión de literatura previa.'}
+];
+const METRIC_IDS = METRICS.map(m=>m.id);
+
+/* ============================================================
+   STORAGE HELPERS
+   ============================================================ */
+const LS = {
+  get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch(e){return d;}},
+  set(k,v){localStorage.setItem(k,JSON.stringify(v));}
+};
+function getApiKey(){ return localStorage.getItem('ia_openai_key') || ''; }
+function setApiKey(v){ localStorage.setItem('ia_openai_key', v); }
+function getModel(){ return localStorage.getItem('kuratia_model') || 'gpt-4o-mini'; }
+function setModel(v){ localStorage.setItem('kuratia_model', v); }
+function getWeights(){
+  const w = LS.get('kuratia_weights', null);
+  if(w) return w;
+  const eq = {}; METRIC_IDS.forEach(id=>eq[id]=5);
+  return eq;
+}
+function setWeights(w){ LS.set('kuratia_weights', w); }
+
+/* ============================================================
+   INDEXEDDB
+   ============================================================ */
+let db;
+function openDb(){
+  return new Promise((resolve,reject)=>{
+    const req = indexedDB.open('kuratia_db', 2);
+    req.onupgradeneeded = (e)=>{
+      const d = e.target.result;
+      if(!d.objectStoreNames.contains('papers')){
+        const store = d.createObjectStore('papers', {keyPath:'id'});
+        store.createIndex('dateAdded','dateAdded');
+      }
+      if(!d.objectStoreNames.contains('topics')){
+        d.createObjectStore('topics', {keyPath:'id'});
+      }
+    };
+    req.onsuccess = (e)=>{ db=e.target.result; resolve(db); };
+    req.onerror = (e)=>reject(e);
+  });
+}
+function dbPutTopic(topic){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction('topics','readwrite');
+    tx.objectStore('topics').put(topic);
+    tx.oncomplete = ()=>resolve(topic);
+    tx.onerror=(e)=>reject(e);
+  });
+}
+function dbDeleteTopic(id){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction('topics','readwrite');
+    tx.objectStore('topics').delete(id);
+    tx.oncomplete = ()=>resolve();
+    tx.onerror=(e)=>reject(e);
+  });
+}
+function dbGetAllTopics(){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction('topics','readonly');
+    const req = tx.objectStore('topics').getAll();
+    req.onsuccess = ()=>resolve(req.result||[]);
+    req.onerror = (e)=>reject(e);
+  });
+}
+function dbPut(paper){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction('papers','readwrite');
+    tx.objectStore('papers').put(paper);
+    tx.oncomplete = ()=>resolve(paper);
+    tx.onerror=(e)=>reject(e);
+  });
+}
+function dbDelete(id){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction('papers','readwrite');
+    tx.objectStore('papers').delete(id);
+    tx.oncomplete = ()=>resolve();
+    tx.onerror=(e)=>reject(e);
+  });
+}
+function dbGetAll(){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction('papers','readonly');
+    const req = tx.objectStore('papers').getAll();
+    req.onsuccess = ()=>resolve(req.result||[]);
+    req.onerror = (e)=>reject(e);
+  });
+}
+function dbClear(){
+  return new Promise((resolve,reject)=>{
+    const tx = db.transaction('papers','readwrite');
+    tx.objectStore('papers').clear();
+    tx.oncomplete=()=>resolve();
+    tx.onerror=(e)=>reject(e);
+  });
+}
+
+let PAPERS = []; // in-memory cache
+let TOPICS = []; // in-memory cache of curation topics
+let SELECTED_COMPARE = new Set();
+let curationRunning = false;
+
+function uid(){ return 'p_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8); }
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 3200);
+}
+
+/* ============================================================
+   OPENAI CALL
+   ============================================================ */
+async function scorePaper(paper){
+  const key = getApiKey();
+  if(!key){ throw new Error('Configura tu clave de API de OpenAI en Ajustes antes de evaluar papers.'); }
+  const model = getModel();
+
+  const metricList = METRICS.map(m=>`- "${m.id}": ${m.label} — ${m.desc}`).join('\n');
+  const sys = `Eres un revisor académico senior, riguroso y multidisciplinar (competente en ciencias de la salud, ingeniería, ciencia de datos, economía, nutrición, ciencias sociales y humanidades). Evalúas preprints y artículos científicos de forma honesta y calibrada, sin inflar puntuaciones. Respondes ÚNICAMENTE con un objeto JSON válido, sin texto adicional, sin bloques de código markdown.`;
+
+  const usr = `Evalúa el siguiente paper en las 16 dimensiones listadas abajo, cada una con una puntuación entera de 1 a 10 y una justificación breve (máximo 25 palabras, en español).
+Después añade una puntuación global "impact" (1-10) que sea tu juicio holístico del impacto potencial del trabajo, con su propia justificación breve.
+Añade también "field_suggestion" (una etiqueta corta de campo/categoría) y "summary" (una frase de una línea resumiendo la contribución, en español).
+
+DIMENSIONES:
+${metricList}
+
+DATOS DEL PAPER:
+Título: ${paper.title||'(no disponible)'}
+Autores: ${paper.authors||'(no disponible)'}
+Categoría declarada: ${paper.category||'(no disponible)'}
+Fecha: ${paper.date||'(no disponible)'}
+Texto/abstract disponible:
+"""
+${(paper.fulltext||paper.abstract||'(sin resumen disponible, evalúa solo con el título si es lo único que hay, e indica esta limitación en las justificaciones pertinentes)').slice(0,36000)}
+"""
+
+Responde con este formato JSON exacto (todas las claves obligatorias):
+{
+  "significance": {"score": <1-10>, "justification": "<texto>"},
+  "rigor": {"score": <1-10>, "justification": "<texto>"},
+  "novelty": {"score": <1-10>, "justification": "<texto>"},
+  "clarity": {"score": <1-10>, "justification": "<texto>"},
+  "reproducibility": {"score": <1-10>, "justification": "<texto>"},
+  "evidence": {"score": <1-10>, "justification": "<texto>"},
+  "surprising": {"score": <1-10>, "justification": "<texto>"},
+  "translational": {"score": <1-10>, "justification": "<texto>"},
+  "generalisable": {"score": <1-10>, "justification": "<texto>"},
+  "dataQuality": {"score": <1-10>, "justification": "<texto>"},
+  "theory": {"score": <1-10>, "justification": "<texto>"},
+  "limitations": {"score": <1-10>, "justification": "<texto>"},
+  "citationPotential": {"score": <1-10>, "justification": "<texto>"},
+  "interdisciplinary": {"score": <1-10>, "justification": "<texto>"},
+  "writing": {"score": <1-10>, "justification": "<texto>"},
+  "literatureGrounding": {"score": <1-10>, "justification": "<texto>"},
+  "impact": {"score": <1-10>, "justification": "<texto>"},
+  "field_suggestion": "<texto corto>",
+  "summary": "<una frase>"
+}`;
+
+  const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json', 'Authorization': 'Bearer '+key },
+    body: JSON.stringify({
+      model: model,
+      messages:[{role:'system',content:sys},{role:'user',content:usr}],
+      response_format:{type:'json_object'},
+      temperature:0.3
+    })
+  });
+  if(!resp.ok){
+    const errBody = await resp.text().catch(()=> '');
+    throw new Error('Error de la API de OpenAI ('+resp.status+'): '+errBody.slice(0,200));
+  }
+  const data = await resp.json();
+  const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+  if(!content) throw new Error('Respuesta vacía del modelo.');
+  let parsed;
+  try{ parsed = JSON.parse(content); }
+  catch(e){ throw new Error('No se pudo interpretar la respuesta JSON del modelo.'); }
+  return parsed;
+}
+
+/* ============================================================
+   EXTERNAL METADATA FETCHERS
+   ============================================================ */
+function extractArxivId(input){
+  input = input.trim();
+  const m = input.match(/(\d{4}\.\d{4,5})(v\d+)?/);
+  if(m) return m[1];
+  return input;
+}
+async function fetchArxiv(rawInput){
+  const id = extractArxivId(rawInput);
+  const url = 'https://export.arxiv.org/api/query?id_list='+encodeURIComponent(id);
+  const resp = await fetch(url);
+  if(!resp.ok) throw new Error('No se pudo contactar con arXiv.');
+  const text = await resp.text();
+  const xml = new DOMParser().parseFromString(text, 'text/xml');
+  const entry = xml.querySelector('entry');
+  if(!entry) throw new Error('No se encontró ningún paper con ese ID en arXiv.');
+  const title = (entry.querySelector('title')?.textContent||'').replace(/\s+/g,' ').trim();
+  const summary = (entry.querySelector('summary')?.textContent||'').replace(/\s+/g,' ').trim();
+  const authors = Array.from(entry.querySelectorAll('author name')).map(n=>n.textContent).join(', ');
+  const published = (entry.querySelector('published')?.textContent||'').slice(0,10);
+  const category = entry.querySelector('category')?.getAttribute('term') || '';
+  const link = entry.querySelector('id')?.textContent || ('https://arxiv.org/abs/'+id);
+  return {title, abstract:summary, authors, date:published, category, source:link, arxivId:id};
+}
+
+function buildTopicQuery(topic){
+  const parts = [];
+  const kws = (topic.keywords||'').split(',').map(s=>s.trim()).filter(Boolean);
+  if(kws.length){
+    parts.push('(' + kws.map(k=>`abs:"${k.replace(/"/g,'')}"`).join(' OR ') + ')');
+  }
+  const cats = (topic.categories||'').split(',').map(s=>s.trim()).filter(Boolean);
+  if(cats.length){
+    parts.push('(' + cats.map(c=>`cat:${c}`).join(' OR ') + ')');
+  }
+  if(parts.length===0) throw new Error('El tema necesita al menos palabras clave o una categoría.');
+  return parts.join(' AND ');
+}
+
+async function fetchArxivSearch(topic){
+  const query = buildTopicQuery(topic);
+  const maxResults = Math.max(1, Math.min(30, parseInt(topic.maxResults,10)||8));
+  const url = 'https://export.arxiv.org/api/query?search_query='+encodeURIComponent(query)
+    + '&start=0&max_results='+maxResults+'&sortBy=submittedDate&sortOrder=descending';
+  const resp = await fetch(url);
+  if(!resp.ok) throw new Error('No se pudo consultar la API de arXiv para este tema.');
+  const text = await resp.text();
+  const xml = new DOMParser().parseFromString(text, 'text/xml');
+  const entries = Array.from(xml.querySelectorAll('entry'));
+  const sinceDays = parseInt(topic.sinceDays,10);
+  const cutoff = sinceDays ? Date.now() - sinceDays*86400000 : null;
+  return entries.map(entry=>{
+    const rawId = entry.querySelector('id')?.textContent || '';
+    const arxivId = extractArxivId(rawId);
+    const title = (entry.querySelector('title')?.textContent||'').replace(/\s+/g,' ').trim();
+    const summary = (entry.querySelector('summary')?.textContent||'').replace(/\s+/g,' ').trim();
+    const authors = Array.from(entry.querySelectorAll('author name')).map(n=>n.textContent).join(', ');
+    const published = (entry.querySelector('published')?.textContent||'').slice(0,10);
+    const category = entry.querySelector('category')?.getAttribute('term') || '';
+    return {title, abstract:summary, authors, date:published, category, source:rawId, arxivId, publishedMs: published?new Date(published).getTime():null};
+  }).filter(p=> !cutoff || !p.publishedMs || p.publishedMs>=cutoff);
+}
+async function fetchCrossref(rawDoi){
+  const doi = rawDoi.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,'');
+  const url = 'https://api.crossref.org/works/'+encodeURIComponent(doi);
+  const resp = await fetch(url);
+  if(!resp.ok) throw new Error('No se pudo encontrar ese DOI en Crossref.');
+  const data = await resp.json();
+  const m = data.message;
+  const title = (m.title && m.title[0]) || '(sin título)';
+  const abstract = (m.abstract||'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
+  const authors = (m.author||[]).map(a=> (a.given?a.given+' ':'')+(a.family||'')).join(', ');
+  let date = '';
+  const parts = m['published-print']?.['date-parts']?.[0] || m['published-online']?.['date-parts']?.[0] || m.issued?.['date-parts']?.[0];
+  if(parts) date = parts.join('-');
+  const category = (m['container-title'] && m['container-title'][0]) || '';
+  const source = m.URL || ('https://doi.org/'+doi);
+  return {title, abstract, authors, date, category, source};
+}
+
+/* ============================================================
+   PDF TEXT EXTRACTION
+   ============================================================ */
+let pdfjsReady = false;
+function ensurePdfJs(){
+  if(pdfjsReady) return true;
+  if(window['pdfjsLib']){
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    pdfjsReady = true;
+    return true;
+  }
+  return false;
+}
+async function extractPdfText(file){
+  if(!ensurePdfJs()) throw new Error('No se pudo cargar el lector de PDF (pdf.js). Comprueba tu conexión.');
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+  let text = '';
+  const maxPages = Math.min(pdf.numPages, 25);
+  for(let i=1;i<=maxPages;i++){
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    text += content.items.map(it=>it.str).join(' ') + '\n';
+    if(text.split(/\s+/).length > 9000) break;
+  }
+  return text.trim();
+}
+
+/* ============================================================
+   SCORE MATH
+   ============================================================ */
+function scoreColor(score){
+  if(score>=7.5) return 'b-high';
+  if(score>=5) return 'b-mid';
+  return 'b-low';
+}
+function computePriority(paper){
+  const w = getWeights();
+  let sum=0, wsum=0;
+  METRIC_IDS.forEach(id=>{
+    const s = paper.scores && paper.scores[id] && paper.scores[id].score;
+    const weight = w[id]!=null?w[id]:5;
+    if(typeof s === 'number'){ sum += s*weight; wsum += weight; }
+  });
+  return wsum ? (sum/wsum) : 0;
+}
+
+/* ============================================================
+   RENDER: STATS
+   ============================================================ */
+function renderStats(){
+  const total = PAPERS.length;
+  const scored = PAPERS.filter(p=>p.status==='scored').length;
+  const avgImpact = scored ? (PAPERS.filter(p=>p.status==='scored').reduce((a,p)=>a+(p.scores.impact.score||0),0)/scored).toFixed(1) : '—';
+  const cats = new Set(PAPERS.map(p=>p.category).filter(Boolean)).size;
+  document.getElementById('statsRow').innerHTML = `
+    <div class="k"><div class="n">${total}</div><div class="l">Papers</div></div>
+    <div class="k"><div class="n">${scored}</div><div class="l">Evaluados</div></div>
+    <div class="k"><div class="n">${avgImpact}</div><div class="l">Impacto medio</div></div>
+    <div class="k"><div class="n">${cats}</div><div class="l">Categorías</div></div>
+  `;
+}
+
+/* ============================================================
+   RENDER: FILTER OPTIONS
+   ============================================================ */
+function refreshFilterOptions(){
+  const catSel = document.getElementById('fCategory');
+  const projSel = document.getElementById('fProject');
+  const digProj = document.getElementById('digProject');
+  const cats = Array.from(new Set(PAPERS.map(p=>p.category).filter(Boolean))).sort();
+  const projs = Array.from(new Set(PAPERS.map(p=>p.project).filter(Boolean))).sort();
+  const curCat = catSel.value, curProj = projSel.value, curDig = digProj.value;
+  catSel.innerHTML = '<option value="">Todas</option>' + cats.map(c=>`<option value="${escAttr(c)}">${escHtml(c)}</option>`).join('');
+  projSel.innerHTML = '<option value="">Todos</option>' + projs.map(c=>`<option value="${escAttr(c)}">${escHtml(c)}</option>`).join('');
+  digProj.innerHTML = '<option value="">Todos</option>' + projs.map(c=>`<option value="${escAttr(c)}">${escHtml(c)}</option>`).join('');
+  catSel.value = curCat; projSel.value = curProj; digProj.value = curDig;
+}
+
+/* ============================================================
+   RENDER: THRESHOLDS
+   ============================================================ */
+let thresholds = {};
+function renderThresholds(){
+  const el = document.getElementById('thresholdArea');
+  el.innerHTML = METRICS.map(m=>`
+    <div style="display:inline-block;width:220px;margin:0 14px 10px 0;">
+      <label style="margin-bottom:2px;">${m.label} ≥ <span id="thv_${m.id}">${thresholds[m.id]||1}</span></label>
+      <input type="range" min="1" max="10" value="${thresholds[m.id]||1}" data-thr="${m.id}" style="width:100%;">
+    </div>`).join('');
+  el.querySelectorAll('input[data-thr]').forEach(inp=>{
+    inp.addEventListener('input', ()=>{
+      thresholds[inp.dataset.thr] = parseInt(inp.value,10);
+      document.getElementById('thv_'+inp.dataset.thr).textContent = inp.value;
+      renderRanking();
+    });
+  });
+}
+
+/* ============================================================
+   RENDER: RANKING (table + heatmap)
+   ============================================================ */
+function getFilteredSorted(){
+  const q = document.getElementById('fSearch').value.trim().toLowerCase();
+  const cat = document.getElementById('fCategory').value;
+  const proj = document.getElementById('fProject').value;
+  const sortBy = document.getElementById('fSort').value;
+
+  let list = PAPERS.filter(p=>{
+    if(cat && p.category !== cat) return false;
+    if(proj && p.project !== proj) return false;
+    if(q){
+      const hay = (p.title+' '+(p.authors||'')+' '+(p.category||'')).toLowerCase();
+      if(!hay.includes(q)) return false;
+    }
+    if(p.status==='scored'){
+      for(const mid in thresholds){
+        if(thresholds[mid]>1){
+          const s = p.scores[mid] && p.scores[mid].score;
+          if(typeof s !== 'number' || s < thresholds[mid]) return false;
+        }
+      }
+    }
+    return true;
+  });
+
+  list.sort((a,b)=>{
+    if(sortBy==='impact'){
+      const ai = a.status==='scored'?a.scores.impact.score:-1;
+      const bi = b.status==='scored'?b.scores.impact.score:-1;
+      return bi-ai;
+    }
+    if(sortBy==='priority'){
+      return computePriority(b) - computePriority(a);
+    }
+    if(sortBy==='dateAdded'){
+      return (b.dateAdded||'').localeCompare(a.dateAdded||'');
+    }
+    if(sortBy==='title'){
+      return (a.title||'').localeCompare(b.title||'');
+    }
+    return 0;
+  });
+  return list;
+}
+
+function renderRanking(){
+  renderStats();
+  const holder = document.getElementById('rankingHolder');
+  const list = getFilteredSorted();
+  const viewMode = document.getElementById('fView').value;
+
+  if(list.length===0){
+    holder.innerHTML = `<div class="emptystate"><div class="big">Sin papers que mostrar</div>Añade papers desde la pestaña "Añadir papers" o ajusta los filtros.</div>`;
+    return;
+  }
+
+  if(viewMode==='heatmap'){
+    renderHeatmap(holder, list);
+  } else {
+    renderTable(holder, list);
+  }
+}
+
+function renderTable(holder, list){
+  const cols = ['impact','rigor','novelty','translational','reproducibility','clarity'];
+  let html = `<div class="tablewrap"><table class="ranking"><thead><tr>
+    <th></th><th>#</th><th>Paper</th>
+    ${cols.map(c=>`<th>${METRICS.find(m=>m.id===c)?.label.split(' ')[0]||(c==='impact'?'Impacto':c)}</th>`).join('')}
+    <th>Prioridad</th><th></th>
+  </tr></thead><tbody>`;
+
+  list.forEach((p,i)=>{
+    const scored = p.status==='scored';
+    html += `<tr data-id="${p.id}">
+      <td><input type="checkbox" class="rowcheck" data-cmp="${p.id}" ${SELECTED_COMPARE.has(p.id)?'checked':''}></td>
+      <td style="color:var(--ink-soft);font-family:var(--mono);">${i+1}</td>
+      <td class="titlecell">
+        <div class="t" data-open="${p.id}">${escHtml(p.title||'(sin título)')}</div>
+        <div class="meta">${escHtml(p.category||'—')}${p.project?' · '+escHtml(p.project):''}${p.date?' · '+escHtml(p.date):''}</div>
+      </td>
+      ${cols.map(c=>{
+        if(!scored) return `<td class="cell-score">…</td>`;
+        const s = p.scores[c]?.score ?? '—';
+        return `<td class="cell-score ${scoreColor(s)}">${s}</td>`;
+      }).join('')}
+      <td class="cell-score">${scored?computePriority(p).toFixed(1):'…'}</td>
+      <td><button class="iconbtn small" data-open="${p.id}">Ver</button></td>
+    </tr>`;
+  });
+  html += `</tbody></table></div>`;
+  holder.innerHTML = html;
+  attachRowEvents(holder);
+}
+
+function renderHeatmap(holder, list){
+  const cols = METRICS;
+  let html = `<div class="heatgrid" style="grid-template-columns: 220px repeat(${cols.length+1}, 1fr);">`;
+  html += `<div class="hcell hhead">Paper</div>`;
+  cols.forEach(m=> html += `<div class="hcell hhead" title="${escAttr(m.label)}">${escHtml(m.label.split(' ')[0])}</div>`);
+  html += `<div class="hcell hhead">Impacto</div>`;
+
+  list.forEach(p=>{
+    html += `<div class="hcell htitle" data-open="${p.id}">${escHtml((p.title||'(sin título)').slice(0,60))}</div>`;
+    cols.forEach(m=>{
+      if(p.status!=='scored'){ html += `<div class="hcell hscore">…</div>`; return; }
+      const s = p.scores[m.id]?.score;
+      html += `<div class="hcell hscore" style="background:${heatBg(s)}">${s??'—'}</div>`;
+    });
+    const imp = p.status==='scored'?p.scores.impact.score:null;
+    html += `<div class="hcell hscore" style="background:${heatBg(imp)};font-weight:800;">${imp??'…'}</div>`;
+  });
+  html += `</div>`;
+  holder.innerHTML = html;
+  attachRowEvents(holder);
+}
+function heatBg(score){
+  if(score==null) return 'transparent';
+  // interpolate clay -> ochre -> sage
+  const t = Math.max(0,Math.min(1,(score-1)/9));
+  function mix(c1,c2,t){ return c1.map((v,i)=>Math.round(v+(c2[i]-v)*t)); }
+  const clay=[243,223,211], ochre=[245,232,203], sage=[228,235,223];
+  let rgb;
+  if(t<0.5) rgb = mix(clay,ochre,t*2); else rgb = mix(ochre,sage,(t-0.5)*2);
+  return `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
+}
+
+function attachRowEvents(holder){
+  holder.querySelectorAll('[data-open]').forEach(el=>{
+    el.addEventListener('click', ()=> openDetail(el.dataset.open));
+  });
+  holder.querySelectorAll('[data-cmp]').forEach(el=>{
+    el.addEventListener('change', ()=>{
+      const id = el.dataset.cmp;
+      if(el.checked){
+        if(SELECTED_COMPARE.size>=3){ el.checked=false; toast('Máximo 3 papers para comparar.'); return; }
+        SELECTED_COMPARE.add(id);
+      } else SELECTED_COMPARE.delete(id);
+      renderCompare();
+    });
+  });
+}
+
+/* ============================================================
+   DETAIL MODAL
+   ============================================================ */
+let currentDetailId = null;
+function openDetail(id){
+  const p = PAPERS.find(x=>x.id===id);
+  if(!p) return;
+  currentDetailId = id;
+  document.getElementById('detCategory').textContent = (p.category||'Sin categoría') + (p.project?' · '+p.project:'');
+  document.getElementById('detTitle').textContent = p.title || '(sin título)';
+  document.getElementById('detMeta').textContent = [p.authors, p.date, p.source].filter(Boolean).join(' · ');
+
+  const body = document.getElementById('detBody');
+  if(p.status!=='scored'){
+    body.innerHTML = `<div class="emptystate">${p.status==='error' ? 'Error al evaluar: '+escHtml(p.error||'') : 'Evaluación pendiente…'}</div>`;
+  } else {
+    let html = `<div style="display:flex;gap:16px;align-items:center;margin-bottom:16px;">
+      <div class="badge ${scoreColor(p.scores.impact.score)}" style="width:52px;height:52px;font-size:20px;">${p.scores.impact.score}</div>
+      <div style="flex:1;">
+        <div style="font-weight:700;font-size:13px;">Impacto global</div>
+        <div style="font-size:12.5px;color:var(--ink-soft);">${escHtml(p.scores.impact.justification||'')}</div>
+      </div>
+    </div>`;
+    if(p.scores.summary) html += `<p style="font-style:italic;color:var(--ink-soft);border-left:3px solid var(--ochre);padding-left:10px;margin:0 0 16px;">${escHtml(p.scores.summary)}</p>`;
+    METRICS.forEach(m=>{
+      const s = p.scores[m.id];
+      if(!s) return;
+      html += `<div class="metricRow">
+        <div class="mlabel">${m.label}</div>
+        <div>
+          <div class="mbarwrap"><div class="mbar" style="width:${s.score*10}%;background:${scoreColor(s.score)==='b-high'?'var(--sage)':scoreColor(s.score)==='b-mid'?'var(--ochre)':'var(--clay)'}"></div></div>
+          <div class="mjust">${escHtml(s.justification||'')}</div>
+        </div>
+        <div class="mscore">${s.score}</div>
+      </div>`;
+    });
+    html += `<div class="field" style="margin-top:18px;"><label>Notas propias</label><textarea id="detNotes" rows="3" style="font-family:var(--sans);">${escHtml(p.notes||'')}</textarea></div>`;
+    body.innerHTML = html;
+    document.getElementById('detNotes').addEventListener('change', async (e)=>{
+      p.notes = e.target.value; await dbPut(p);
+    });
+  }
+  document.getElementById('detailOverlay').classList.add('active');
+}
+document.getElementById('btnDeletePaper').addEventListener('click', async ()=>{
+  if(!currentDetailId) return;
+  if(!confirm('¿Eliminar este paper de tu colección?')) return;
+  await dbDelete(currentDetailId);
+  PAPERS = PAPERS.filter(p=>p.id!==currentDetailId);
+  SELECTED_COMPARE.delete(currentDetailId);
+  closeOverlay('detailOverlay');
+  refreshAll();
+  toast('Paper eliminado.');
+});
+document.getElementById('btnRescorePaper').addEventListener('click', async ()=>{
+  if(!currentDetailId) return;
+  const p = PAPERS.find(x=>x.id===currentDetailId);
+  if(!p) return;
+  p.status='pending'; await dbPut(p); renderRanking();
+  try{
+    const result = await scorePaper(p);
+    applyScores(p, result);
+    await dbPut(p);
+    toast('Reevaluado.');
+    openDetail(p.id);
+  }catch(e){
+    p.status='error'; p.error=e.message; await dbPut(p);
+    toast('Error: '+e.message);
+  }
+  renderRanking();
+});
+
+/* ============================================================
+   COMPARE VIEW
+   ============================================================ */
+function renderCompare(){
+  const holder = document.getElementById('compareHolder');
+  const ids = Array.from(SELECTED_COMPARE);
+  if(ids.length===0){
+    holder.innerHTML = `<div class="emptystate"><div class="big">Sin selección</div>Marca papers en la tabla del Ranking para compararlos.</div>`;
+    return;
+  }
+  const papers = ids.map(id=>PAPERS.find(p=>p.id===id)).filter(Boolean);
+  let html = `<div class="compareGrid">`;
+  papers.forEach(p=>{
+    html += `<div class="compareCard"><h3>${escHtml((p.title||'(sin título)').slice(0,70))}</h3>`;
+    if(p.status!=='scored'){ html+= `<div style="color:var(--ink-soft);font-size:12px;">Aún sin evaluar</div></div>`; return; }
+    html += `<div style="font-family:var(--mono);font-weight:800;font-size:20px;margin-bottom:8px;">${p.scores.impact.score} <span style="font-size:11px;font-weight:400;color:var(--ink-soft);">impacto</span></div>`;
+    METRICS.forEach(m=>{
+      const s = p.scores[m.id]?.score||0;
+      html += `<div class="cmpbar"><div class="lab">${m.label.split(' ')[0]}</div><div class="track"><div class="fill" style="width:${s*10}%"></div></div><div class="val">${s}</div></div>`;
+    });
+    html += `</div>`;
+  });
+  html += `</div>`;
+  holder.innerHTML = html;
+}
+
+/* ============================================================
+   ADD PAPER FLOWS
+   ============================================================ */
+function applyScores(paper, result){
+  const scores = {};
+  METRIC_IDS.forEach(id=>{
+    if(result[id] && typeof result[id].score==='number'){
+      scores[id] = {score: clamp10(result[id].score), justification: result[id].justification||''};
+    }
+  });
+  scores.impact = result.impact && typeof result.impact.score==='number'
+    ? {score: clamp10(result.impact.score), justification: result.impact.justification||''}
+    : {score:5, justification:''};
+  scores.summary = result.summary || '';
+  if(result.field_suggestion && !paper.category) paper.category = result.field_suggestion;
+  paper.scores = scores;
+  paper.status = 'scored';
+}
+function clamp10(n){ return Math.max(1, Math.min(10, Math.round(n))); }
+
+async function addAndScore(baseData){
+  const paper = Object.assign({
+    id: uid(),
+    dateAdded: new Date().toISOString(),
+    status: 'pending',
+    notes: ''
+  }, baseData);
+  PAPERS.unshift(paper);
+  await dbPut(paper);
+  refreshAll();
+  try{
+    const result = await scorePaper(paper);
+    applyScores(paper, result);
+  }catch(e){
+    paper.status='error'; paper.error = e.message;
+  }
+  await dbPut(paper);
+  refreshAll();
+  return paper;
+}
+
+document.getElementById('btnAddManual').addEventListener('click', async ()=>{
+  const title = document.getElementById('mTitle').value.trim();
+  if(!title){ toast('Indica al menos el título.'); return; }
+  const btn = document.getElementById('btnAddManual'); btn.disabled=true; btn.textContent='Evaluando…';
+  try{
+    await addAndScore({
+      title,
+      category: document.getElementById('mCategory').value.trim(),
+      authors: document.getElementById('mAuthors').value.trim(),
+      date: document.getElementById('mDate').value.trim(),
+      source: document.getElementById('mSource').value.trim(),
+      abstract: document.getElementById('mAbstract').value.trim(),
+      project: document.getElementById('mProject').value.trim()
+    });
+    ['mTitle','mCategory','mAuthors','mDate','mSource','mAbstract','mProject'].forEach(id=>document.getElementById(id).value='');
+    toast('Paper añadido y evaluado.');
+    switchView('ranking');
+  }catch(e){ toast('Error: '+e.message); }
+  btn.disabled=false; btn.textContent='Añadir y evaluar';
+});
+
+document.getElementById('btnAddArxiv').addEventListener('click', async ()=>{
+  const raw = document.getElementById('axInput').value.trim();
+  if(!raw){ toast('Indica un ID o URL de arXiv.'); return; }
+  const btn = document.getElementById('btnAddArxiv'); btn.disabled=true; btn.textContent='Buscando…';
+  try{
+    const meta = await fetchArxiv(raw);
+    btn.textContent='Evaluando…';
+    await addAndScore(Object.assign({project: document.getElementById('axProject').value.trim()}, meta));
+    document.getElementById('axInput').value='';
+    toast('Paper de arXiv añadido y evaluado.');
+    switchView('ranking');
+  }catch(e){ toast('Error: '+e.message); }
+  btn.disabled=false; btn.textContent='Buscar en arXiv y evaluar';
+});
+
+document.getElementById('btnAddDoi').addEventListener('click', async ()=>{
+  const raw = document.getElementById('doiInput').value.trim();
+  if(!raw){ toast('Indica un DOI.'); return; }
+  const btn = document.getElementById('btnAddDoi'); btn.disabled=true; btn.textContent='Buscando…';
+  try{
+    const meta = await fetchCrossref(raw);
+    btn.textContent='Evaluando…';
+    await addAndScore(Object.assign({project: document.getElementById('doiProject').value.trim()}, meta));
+    document.getElementById('doiInput').value='';
+    toast('Paper añadido y evaluado.');
+    switchView('ranking');
+  }catch(e){ toast('Error: '+e.message); }
+  btn.disabled=false; btn.textContent='Buscar en Crossref y evaluar';
+});
+
+document.getElementById('pdfInput').addEventListener('change', ()=>{
+  document.getElementById('btnAddPdf').disabled = !document.getElementById('pdfInput').files.length;
+});
+document.getElementById('btnAddPdf').addEventListener('click', async ()=>{
+  const file = document.getElementById('pdfInput').files[0];
+  if(!file) return;
+  const btn = document.getElementById('btnAddPdf'); btn.disabled=true; btn.textContent='Extrayendo texto…';
+  try{
+    const text = await extractPdfText(file);
+    btn.textContent='Evaluando…';
+    await addAndScore({
+      title: file.name.replace(/\.pdf$/i,''),
+      fulltext: text,
+      abstract: text.slice(0,1200),
+      project: document.getElementById('pdfProject').value.trim()
+    });
+    document.getElementById('pdfInput').value='';
+    toast('PDF añadido y evaluado.');
+    switchView('ranking');
+  }catch(e){ toast('Error: '+e.message); }
+  btn.disabled=false; btn.textContent='Extraer texto y evaluar';
+});
+
+/* Bulk import */
+document.getElementById('btnBulkStart').addEventListener('click', async ()=>{
+  const lines = document.getElementById('bulkInput').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(lines.length===0){ toast('Añade al menos una línea.'); return; }
+  const project = document.getElementById('bulkProject').value.trim();
+  const queueEl = document.getElementById('bulkQueue');
+  const wrap = document.getElementById('bulkProgressWrap');
+  const bar = document.getElementById('bulkProgressBar');
+  queueEl.style.display='block'; wrap.style.display='block';
+  queueEl.innerHTML = lines.map((l,i)=>`<div class="queueItem" id="q_${i}"><span>${escHtml(l)}</span><span class="qstatus pending">pendiente</span></div>`).join('');
+  document.getElementById('btnBulkStart').disabled = true;
+
+  for(let i=0;i<lines.length;i++){
+    const line = lines[i];
+    const rowStatus = document.querySelector(`#q_${i} .qstatus`);
+    rowStatus.textContent = 'procesando'; rowStatus.className='qstatus working';
+    try{
+      let meta;
+      if(/^10\.\d{4,9}\//.test(line) || /doi\.org/.test(line)){
+        meta = await fetchCrossref(line);
+      } else {
+        meta = await fetchArxiv(line);
+      }
+      const paper = Object.assign({
+        id: uid(), dateAdded:new Date().toISOString(), status:'pending', notes:'', project
+      }, meta);
+      PAPERS.unshift(paper); await dbPut(paper);
+      const result = await scorePaper(paper);
+      applyScores(paper, result);
+      await dbPut(paper);
+      rowStatus.textContent = 'listo · impacto '+paper.scores.impact.score; rowStatus.className='qstatus done';
+    }catch(e){
+      rowStatus.textContent = 'error'; rowStatus.className='qstatus error';
+      rowStatus.title = e.message;
+    }
+    bar.style.width = Math.round(((i+1)/lines.length)*100)+'%';
+    refreshAll();
+    await new Promise(r=>setTimeout(r, 400)); // gentle pacing between calls
+  }
+  document.getElementById('btnBulkStart').disabled = false;
+  toast('Cola de importación completada.');
+});
+
+/* ============================================================
+   TOPICS / CURATION
+   ============================================================ */
+function existingArxivIds(){
+  const set = new Set();
+  PAPERS.forEach(p=>{
+    if(p.arxivId) set.add(p.arxivId);
+    else if(p.source){
+      const m = String(p.source).match(/(\d{4}\.\d{4,5})/);
+      if(m) set.add(m[1]);
+    }
+  });
+  return set;
+}
+
+function renderTopics(){
+  const holder = document.getElementById('topicsList');
+  if(TOPICS.length===0){
+    holder.innerHTML = `<div class="emptystate">Aún no has definido ningún tema.</div>`;
+    return;
+  }
+  holder.innerHTML = TOPICS.map(t=>{
+    const kws = (t.keywords||'').split(',').map(s=>s.trim()).filter(Boolean);
+    const cats = (t.categories||'').split(',').map(s=>s.trim()).filter(Boolean);
+    const last = t.lastRun ? new Date(t.lastRun).toLocaleString('es-ES') : 'nunca';
+    const lastCount = t.lastAdded!=null ? `· ${t.lastAdded} nuevo(s), ${t.lastFound||0} encontrados` : '';
+    return `<div class="queueItem" style="align-items:flex-start;flex-wrap:wrap;">
+      <div style="flex:1;min-width:220px;">
+        <div style="font-weight:700;">${escHtml(t.name)}</div>
+        <div style="margin:3px 0;">${kws.map(k=>`<span class="tag">${escHtml(k)}</span>`).join('')}${cats.map(c=>`<span class="tag">cat:${escHtml(c)}</span>`).join('')}</div>
+        <div class="help">Últ. curación: ${last} ${lastCount} · máx ${t.maxResults||8}/ejecución${t.sinceDays?' · últimos '+t.sinceDays+' días':''}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="iconbtn small" data-curate="${t.id}">Curar ahora</button>
+        <button class="iconbtn small" data-edittopic="${t.id}">Editar</button>
+        <button class="iconbtn small warn" data-deltopic="${t.id}">Eliminar</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  holder.querySelectorAll('[data-curate]').forEach(b=> b.addEventListener('click', ()=>curateOneTopicUI(b.dataset.curate)));
+  holder.querySelectorAll('[data-edittopic]').forEach(b=> b.addEventListener('click', ()=>editTopic(b.dataset.edittopic)));
+  holder.querySelectorAll('[data-deltopic]').forEach(b=> b.addEventListener('click', ()=>deleteTopic(b.dataset.deltopic)));
+}
+
+function editTopic(id){
+  const t = TOPICS.find(x=>x.id===id); if(!t) return;
+  document.getElementById('topicEditId').value = t.id;
+  document.getElementById('topicName').value = t.name||'';
+  document.getElementById('topicMax').value = t.maxResults||8;
+  document.getElementById('topicSinceDays').value = t.sinceDays||'';
+  document.getElementById('topicKeywords').value = t.keywords||'';
+  document.getElementById('topicCategories').value = t.categories||'';
+  document.getElementById('btnCancelEditTopic').style.display='inline-block';
+  document.getElementById('btnSaveTopic').textContent = 'Guardar cambios';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+async function deleteTopic(id){
+  if(!confirm('¿Eliminar este tema? (los papers ya añadidos no se borrarán)')) return;
+  await dbDeleteTopic(id);
+  TOPICS = TOPICS.filter(t=>t.id!==id);
+  renderTopics();
+  toast('Tema eliminado.');
+}
+
+document.getElementById('btnSaveTopic').addEventListener('click', async ()=>{
+  const name = document.getElementById('topicName').value.trim();
+  const keywords = document.getElementById('topicKeywords').value.trim();
+  const categories = document.getElementById('topicCategories').value.trim();
+  if(!name){ toast('Ponle un nombre al tema.'); return; }
+  if(!keywords && !categories){ toast('Indica al menos palabras clave o una categoría de arXiv.'); return; }
+  const editId = document.getElementById('topicEditId').value;
+  const topic = {
+    id: editId || uid(),
+    name,
+    keywords,
+    categories,
+    maxResults: parseInt(document.getElementById('topicMax').value,10)||8,
+    sinceDays: parseInt(document.getElementById('topicSinceDays').value,10)||null,
+    createdAt: editId ? (TOPICS.find(t=>t.id===editId)?.createdAt||new Date().toISOString()) : new Date().toISOString()
+  };
+  if(editId){
+    const old = TOPICS.find(t=>t.id===editId);
+    if(old){ topic.lastRun=old.lastRun; topic.lastAdded=old.lastAdded; topic.lastFound=old.lastFound; }
+  }
+  await dbPutTopic(topic);
+  TOPICS = TOPICS.filter(t=>t.id!==topic.id); TOPICS.unshift(topic);
+  ['topicEditId','topicName','topicKeywords','topicCategories','topicSinceDays'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('topicMax').value = 8;
+  document.getElementById('btnCancelEditTopic').style.display='none';
+  document.getElementById('btnSaveTopic').textContent = 'Guardar tema';
+  renderTopics();
+  toast('Tema guardado.');
+});
+document.getElementById('btnCancelEditTopic').addEventListener('click', ()=>{
+  ['topicEditId','topicName','topicKeywords','topicCategories','topicSinceDays'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('topicMax').value = 8;
+  document.getElementById('btnCancelEditTopic').style.display='none';
+  document.getElementById('btnSaveTopic').textContent = 'Guardar tema';
+});
+
+// Core curation routine for a single topic. Returns {found, added, skipped, errors}
+async function curateTopic(topic, logFn){
+  const summary = {found:0, added:0, skipped:0, errors:0};
+  let results;
+  try{
+    results = await fetchArxivSearch(topic);
+  }catch(e){
+    logFn && logFn(topic.name, 'error', e.message);
+    topic.lastRun = new Date().toISOString();
+    await dbPutTopic(topic);
+    return summary;
+  }
+  summary.found = results.length;
+  const seen = existingArxivIds();
+  for(const meta of results){
+    if(meta.arxivId && seen.has(meta.arxivId)){
+      summary.skipped++;
+      continue;
+    }
+    logFn && logFn(topic.name, 'working', meta.title);
+    try{
+      const paper = {
+        id: uid(), dateAdded:new Date().toISOString(), status:'pending', notes:'',
+        project: topic.name, topicId: topic.id,
+        title: meta.title, abstract: meta.abstract, authors: meta.authors,
+        date: meta.date, category: meta.category, source: meta.source, arxivId: meta.arxivId
+      };
+      PAPERS.unshift(paper); await dbPut(paper);
+      if(meta.arxivId) seen.add(meta.arxivId);
+      const result = await scorePaper(paper);
+      applyScores(paper, result);
+      await dbPut(paper);
+      summary.added++;
+      logFn && logFn(topic.name, 'done', meta.title+' · impacto '+paper.scores.impact.score);
+    }catch(e){
+      summary.errors++;
+      logFn && logFn(topic.name, 'error', meta.title+' — '+e.message);
+    }
+    refreshAll();
+    await new Promise(r=>setTimeout(r, 500));
+  }
+  topic.lastRun = new Date().toISOString();
+  topic.lastAdded = summary.added;
+  topic.lastFound = summary.found;
+  await dbPutTopic(topic);
+  return summary;
+}
+
+function curationLogRow(text, status){
+  const log = document.getElementById('curateLog');
+  log.style.display='block';
+  const row = document.createElement('div');
+  row.className = 'queueItem';
+  row.innerHTML = `<span>${escHtml(text)}</span><span class="qstatus ${status}">${status}</span>`;
+  log.appendChild(row);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function curateOneTopicUI(id){
+  if(curationRunning){ toast('Ya hay una curación en curso.'); return; }
+  const topic = TOPICS.find(t=>t.id===id); if(!topic) return;
+  if(!getApiKey()){ toast('Configura tu clave de API de OpenAI en Ajustes.'); return; }
+  curationRunning = true;
+  document.getElementById('curateLog').innerHTML=''; document.getElementById('curateLog').style.display='block';
+  curationLogRow('Curando tema: '+topic.name+'…', 'working');
+  const summary = await curateTopic(topic, (name,status,text)=>curationLogRow(text, status));
+  curationLogRow(`Tema "${topic.name}" completado: ${summary.added} añadidos, ${summary.skipped} ya existían, ${summary.errors} errores.`, summary.errors?'error':'done');
+  renderTopics(); renderRanking();
+  curationRunning = false;
+  toast('Curación de "'+topic.name+'" completada.');
+}
+
+document.getElementById('btnCurateAll').addEventListener('click', async ()=>{
+  if(curationRunning){ toast('Ya hay una curación en curso.'); return; }
+  if(TOPICS.length===0){ toast('Define al menos un tema primero.'); return; }
+  if(!getApiKey()){ toast('Configura tu clave de API de OpenAI en Ajustes.'); return; }
+  curationRunning = true;
+  const wrap = document.getElementById('curateProgressWrap'); const bar = document.getElementById('curateProgressBar');
+  wrap.style.display='block'; bar.style.width='0%';
+  document.getElementById('curateLog').innerHTML=''; document.getElementById('curateLog').style.display='block';
+  document.getElementById('btnCurateAll').disabled = true;
+  let totalAdded=0, totalFound=0;
+  for(let i=0;i<TOPICS.length;i++){
+    const topic = TOPICS[i];
+    curationLogRow('▸ Tema: '+topic.name, 'working');
+    const summary = await curateTopic(topic, (name,status,text)=>curationLogRow(text, status));
+    totalAdded += summary.added; totalFound += summary.found;
+    curationLogRow(`  "${topic.name}": ${summary.added} añadidos / ${summary.found} encontrados.`, 'done');
+    bar.style.width = Math.round(((i+1)/TOPICS.length)*100)+'%';
+    renderTopics();
+  }
+  document.getElementById('btnCurateAll').disabled = false;
+  curationRunning = false;
+  renderRanking();
+  toast(`Curación completa: ${totalAdded} papers nuevos de ${totalFound} encontrados.`);
+});
+
+/* ============================================================
+   DIGEST / EXPORT
+   ============================================================ */
+function digestList(){
+  const n = parseInt(document.getElementById('digN').value,10)||10;
+  const sortBy = document.getElementById('digSort').value;
+  const proj = document.getElementById('digProject').value;
+  let list = PAPERS.filter(p=>p.status==='scored' && (!proj || p.project===proj));
+  list.sort((a,b)=> sortBy==='priority' ? computePriority(b)-computePriority(a) : b.scores.impact.score-a.scores.impact.score);
+  return list.slice(0,n);
+}
+document.getElementById('btnDigestText').addEventListener('click', ()=>{
+  const list = digestList();
+  if(list.length===0){ toast('No hay papers evaluados que coincidan.'); return; }
+  let out = `KURATIA · DIGEST DE PAPERS\nGenerado: ${new Date().toLocaleDateString('es-ES')}\n\n`;
+  list.forEach((p,i)=>{
+    out += `${i+1}. ${p.title}\n`;
+    out += `   Autores: ${p.authors||'—'} | ${p.date||'s.f.'} | ${p.category||'—'}\n`;
+    out += `   Impacto: ${p.scores.impact.score}/10 · Prioridad: ${computePriority(p).toFixed(1)}\n`;
+    if(p.scores.summary) out += `   Resumen: ${p.scores.summary}\n`;
+    out += `   ${p.source||''}\n\n`;
+  });
+  const ta = document.getElementById('digestOutput');
+  ta.style.display='block'; ta.value = out;
+  document.getElementById('btnCopyDigest').style.display='inline-block';
+});
+document.getElementById('btnCopyDigest').addEventListener('click', ()=>{
+  const ta = document.getElementById('digestOutput');
+  ta.select(); document.execCommand('copy');
+  toast('Digest copiado al portapapeles.');
+});
+
+document.getElementById('btnExportCsv').addEventListener('click', ()=>{
+  const list = PAPERS.filter(p=>p.status==='scored');
+  if(list.length===0){ toast('No hay papers evaluados.'); return; }
+  const headers = ['title','authors','date','category','project','source', ...METRIC_IDS, 'impact','priority','summary'];
+  const rows = [headers.join(',')];
+  list.forEach(p=>{
+    const row = [
+      p.title, p.authors, p.date, p.category, p.project, p.source,
+      ...METRIC_IDS.map(id=>p.scores[id]?.score??''),
+      p.scores.impact.score, computePriority(p).toFixed(2), p.scores.summary
+    ].map(csvEsc);
+    rows.push(row.join(','));
+  });
+  downloadBlob(rows.join('\n'), 'kuratia_export.csv', 'text/csv');
+  toast('CSV descargado.');
+});
+function csvEsc(v){ v = (v==null?'':String(v)).replace(/"/g,'""'); return /[",\n]/.test(v)?`"${v}"`:v; }
+
+document.getElementById('btnExportWord').addEventListener('click', ()=>{
+  const list = PAPERS.filter(p=>p.status==='scored');
+  if(list.length===0){ toast('No hay papers evaluados.'); return; }
+  let rows = list.map(p=>`
+    <tr>
+      <td>${escHtml(p.title)}</td>
+      <td>${escHtml(p.authors||'')}</td>
+      <td>${escHtml(p.date||'')}</td>
+      <td>${escHtml(p.category||'')}</td>
+      <td style="text-align:center;">${p.scores.impact.score}</td>
+      <td>${escHtml(p.scores.summary||'')}</td>
+    </tr>`).join('');
+  const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+  <head><meta charset="utf-8"><title>Kuratia - Revisión de literatura</title>
+  <style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;} table{border-collapse:collapse;width:100%;} td,th{border:1px solid #999;padding:6px;font-size:10pt;} th{background:#eee;}</style>
+  </head><body>
+  <h1>Tabla de revisión de literatura · Kuratia</h1>
+  <p>Generado el ${new Date().toLocaleDateString('es-ES')} · ${list.length} papers</p>
+  <table><thead><tr><th>Título</th><th>Autores</th><th>Fecha</th><th>Categoría</th><th>Impacto</th><th>Resumen</th></tr></thead>
+  <tbody>${rows}</tbody></table>
+  </body></html>`;
+  downloadBlob(html, 'kuratia_revision_literatura.doc', 'application/msword');
+  toast('Documento Word descargado.');
+});
+
+document.getElementById('btnExportPdf').addEventListener('click', ()=>{
+  const list = digestList().length ? digestList() : PAPERS.filter(p=>p.status==='scored');
+  if(list.length===0){ toast('No hay papers evaluados.'); return; }
+  const w = window.open('', '_blank');
+  const rows = list.map((p,i)=>`
+    <div class="p">
+      <h3>${i+1}. ${escHtml(p.title)}</h3>
+      <div class="meta">${escHtml(p.authors||'')} · ${escHtml(p.date||'')} · ${escHtml(p.category||'')}</div>
+      <div class="imp">Impacto: ${p.scores.impact.score}/10</div>
+      <div class="sum">${escHtml(p.scores.summary||'')}</div>
+    </div>`).join('');
+  w.document.write(`<html><head><title>Informe Kuratia</title><style>
+    body{font-family:Georgia,serif;padding:40px;color:#1B2A4A;}
+    h1{font-size:22px;} .p{border-bottom:1px solid #ddd;padding:14px 0;}
+    .meta{font-size:11px;color:#666;} .imp{font-weight:bold;margin-top:4px;}
+    .sum{font-style:italic;font-size:13px;margin-top:4px;}
+    @media print{ body{padding:10px;} }
+  </style></head><body>
+  <h1>Informe Kuratia</h1><p>${new Date().toLocaleDateString('es-ES')} · ${list.length} papers</p>
+  ${rows}
+  <script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script>
+  </body></html>`);
+  w.document.close();
+});
+
+document.getElementById('btnBackupExport').addEventListener('click', ()=>{
+  downloadBlob(JSON.stringify(PAPERS,null,2), 'kuratia_backup.json', 'application/json');
+  toast('Copia de seguridad descargada.');
+});
+document.getElementById('backupImportInput').addEventListener('change', async (e)=>{
+  const file = e.target.files[0]; if(!file) return;
+  try{
+    const text = await file.text();
+    const arr = JSON.parse(text);
+    if(!Array.isArray(arr)) throw new Error('Formato inválido.');
+    for(const p of arr){ if(!p.id) p.id = uid(); await dbPut(p); }
+    await refreshAll();
+    toast('Copia importada: '+arr.length+' papers.');
+  }catch(err){ toast('Error al importar: '+err.message); }
+  e.target.value='';
+});
+document.getElementById('btnClearAll').addEventListener('click', async ()=>{
+  if(!confirm('Esto borrará TODOS los papers guardados en este navegador. ¿Continuar?')) return;
+  await dbClear();
+  PAPERS = []; SELECTED_COMPARE.clear();
+  refreshAll();
+  toast('Colección borrada.');
+});
+
+function downloadBlob(content, filename, mime){
+  const blob = new Blob([content], {type:mime});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ============================================================
+   SETTINGS
+   ============================================================ */
+function renderWeightGrid(){
+  const w = getWeights();
+  const el = document.getElementById('weightGrid');
+  el.innerHTML = METRICS.map(m=>`
+    <div class="weightRow">
+      <span style="width:150px;">${m.label}</span>
+      <input type="range" min="0" max="10" value="${w[m.id]!=null?w[m.id]:5}" data-w="${m.id}">
+      <span class="wv" id="wv_${m.id}">${w[m.id]!=null?w[m.id]:5}</span>
+    </div>`).join('');
+  el.querySelectorAll('input[data-w]').forEach(inp=>{
+    inp.addEventListener('input', ()=>{ document.getElementById('wv_'+inp.dataset.w).textContent = inp.value; });
+  });
+}
+document.getElementById('btnResetWeights').addEventListener('click', ()=>{
+  const eq = {}; METRIC_IDS.forEach(id=>eq[id]=5);
+  setWeights(eq); renderWeightGrid();
+});
+document.getElementById('btnSettings').addEventListener('click', ()=>{
+  document.getElementById('setApiKey').value = getApiKey();
+  document.getElementById('setModel').value = getModel();
+  renderWeightGrid();
+  document.getElementById('settingsOverlay').classList.add('active');
+});
+document.getElementById('btnSaveSettings').addEventListener('click', ()=>{
+  setApiKey(document.getElementById('setApiKey').value.trim());
+  setModel(document.getElementById('setModel').value);
+  const w = {};
+  document.querySelectorAll('#weightGrid input[data-w]').forEach(inp=>{ w[inp.dataset.w] = parseInt(inp.value,10); });
+  setWeights(w);
+  closeOverlay('settingsOverlay');
+  renderRanking();
+  toast('Ajustes guardados.');
+});
+
+/* ============================================================
+   NAV / UI WIRING
+   ============================================================ */
+function switchView(name){
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active', b.dataset.view===name));
+  document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('active', s.id==='view-'+name));
+  if(name==='compare') renderCompare();
+  if(name==='topics') renderTopics();
+}
+document.querySelectorAll('nav.tabs button').forEach(b=>{
+  b.addEventListener('click', ()=>switchView(b.dataset.view));
+});
+document.querySelectorAll('.subtabs button').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    const parent = b.closest('.card');
+    parent.querySelectorAll('.subtabs button').forEach(x=>x.classList.toggle('active', x===b));
+    parent.querySelectorAll('.subview').forEach(v=>{ v.style.display = (v.dataset.sub===b.dataset.sub) ? 'block':'none'; });
+  });
+});
+document.querySelectorAll('[data-close]').forEach(b=>{
+  b.addEventListener('click', ()=>closeOverlay(b.dataset.close));
+});
+document.querySelectorAll('.overlay').forEach(o=>{
+  o.addEventListener('click',(e)=>{ if(e.target===o) closeOverlay(o.id); });
+});
+function closeOverlay(id){ document.getElementById(id).classList.remove('active'); }
+
+['fSearch','fCategory','fProject','fSort','fView'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', renderRanking);
+  document.getElementById(id).addEventListener('change', renderRanking);
+});
+document.getElementById('toggleThresholds').addEventListener('click', ()=>{
+  const area = document.getElementById('thresholdArea');
+  const show = area.style.display==='none';
+  area.style.display = show?'block':'none';
+  if(show) renderThresholds();
+});
+
+/* ============================================================
+   UTIL
+   ============================================================ */
+function escHtml(s){ return (s==null?'':String(s)).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function escAttr(s){ return escHtml(s); }
+
+/* ============================================================
+   INIT
+   ============================================================ */
+async function refreshAll(){
+  PAPERS = await dbGetAll();
+  PAPERS.sort((a,b)=>(b.dateAdded||'').localeCompare(a.dateAdded||''));
+  refreshFilterOptions();
+  renderRanking();
+}
+async function refreshTopics(){
+  TOPICS = await dbGetAllTopics();
+  TOPICS.sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+  renderTopics();
+}
+(async function init(){
+  await openDb();
+  await refreshAll();
+  await refreshTopics();
+  if(!getApiKey()){
+    toast('Configura tu clave de API de OpenAI en Ajustes para empezar a evaluar papers.');
+  }
+})();
+
+})();
+</script>
+</body>
+</html>
